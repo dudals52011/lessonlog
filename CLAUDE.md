@@ -22,7 +22,7 @@ TiL(Today I Learned)은 일과 중 배운 것을 한 줄씩 적고 주 1회 노�
 ## 명령
 
 ```bash
-npm test                                          # node:test 단위 테스트 (현재 52개, 전부 통과)
+npm test                                          # node:test 단위 테스트 (현재 56개, 전부 통과)
 python3 -m http.server 4173 --bind 127.0.0.1      # 로컬 실행 (npm run serve와 동일)
 ```
 
@@ -86,9 +86,9 @@ icons/                 TiL 아이콘 3종 (Playwright로 HTML을 렌더해 생�
 
 | 항목 | 값 |
 |---|---|
-| `sw.js` CACHE | `lessonlog-v14` — 다음 배포 시 v15 |
+| `sw.js` CACHE | `lessonlog-v15` — 다음 배포 시 v16 |
 | `APP_VERSION` | `0.1.0` (아직 올린 적 없음) |
-| 테스트 | 52개 통과 |
+| 테스트 | 56개 통과 |
 | 최신 커밋 | `b542541` 잔디를 최근 5주 달력 배치로 |
 
 ## 다음에 할 만한 것 (사용자가 언급했거나 열어 둔 것)

@@ -49,11 +49,25 @@ export const api = {
 };
 
 /**
+ * pull 기준 시각을 조금 앞당긴다. 서버는 synced_at을 트랜잭션 시작 시각으로 찍으므로,
+ * 다른 기기의 push가 커밋되기 직전에 pull 하면 그 행은 이미 지난 시각으로 남아 영영 안 내려온다.
+ * 겹치는 구간은 다시 받아도 mergeRemote가 LWW라 결과가 같다.
+ */
+export const PULL_OVERLAP_MS = 5 * 60 * 1000;
+
+export function pullSince(lastSync, overlapMs = PULL_OVERLAP_MS) {
+  if (!lastSync) return null;
+  const t = Date.parse(lastSync);
+  return Number.isNaN(t) ? null : new Date(t - overlapMs).toISOString();
+}
+
+/**
  * 동기화 루프. push(보류 행) → pull(since 이후) 순서.
+ * push가 실패해도 pull은 한다 (보낼 것이 막혀도 받을 것은 받아야 한다).
  * onChange(state, { pulled }) 는 로컬 상태가 바뀌었을 때, onStatus(status) 는 상태 표시용.
  * status: 'idle' | 'syncing' | 'offline' | 'error'
  */
-export function createSyncer({ getState, save, onChange, onStatus, isOnline = () => navigator.onLine }) {
+export function createSyncer({ getState, save, onChange, onStatus, isOnline = () => navigator.onLine, client = api }) {
   let running = false;
   let queued = false;
   let timer = null;
@@ -74,23 +88,30 @@ export function createSyncer({ getState, save, onChange, onStatus, isOnline = ()
       return;
     }
     setStatus('syncing');
-    try {
-      const sent = pendingPayload(state);
-      if (sent.notes.length || sent.entries.length) {
-        await api.push(state.code, sent);
+    let pushError = null;
+    const sent = pendingPayload(state);
+    if (sent.notes.length || sent.entries.length) {
+      try {
+        await client.push(state.code, sent);
         clearPending(state, sent);
         save();
+      } catch (err) {
+        console.warn('sync push failed', err);
+        pushError = err;
       }
-      const result = await api.pull(state.code, state.lastSync);
+    }
+    try {
+      const result = await client.pull(state.code, pullSince(state.lastSync));
       const changed = mergeRemote(state, result);
       state.lastSync = result.server_time;
       save();
-      setStatus('idle');
       if (changed) onChange?.(state, { pulled: changed });
     } catch (err) {
-      console.warn('sync failed', err);
+      console.warn('sync pull failed', err);
       setStatus(err.offline ? 'offline' : 'error');
+      return;
     }
+    setStatus(pushError ? (pushError.offline ? 'offline' : 'error') : 'idle');
   }
 
   async function run() {
